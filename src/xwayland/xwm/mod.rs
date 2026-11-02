@@ -1828,13 +1828,20 @@ where
                     )?;
                     if !surface.is_override_redirect() {
                         let mut state = surface.state.lock().unwrap();
-                        conn.reparent_window(
-                            n.window,
-                            xwm.screen.root,
-                            state.geometry.loc.x as i16,
-                            state.geometry.loc.y as i16,
-                        )?;
+                        // Only a framed window needs moving back to the root. A window
+                        // without a frame already sits on the root, and the client may
+                        // have mapped it again before this event reached us.
+                        // Reparenting a mapped window makes the server unmap and remap
+                        // it, and the WM's own remap is not redirected. That queues
+                        // another UnmapNotify for the same window, which would loop
+                        // here at full speed.
                         if let Some(frame) = state.mapped_onto.take() {
+                            conn.reparent_window(
+                                n.window,
+                                xwm.screen.root,
+                                state.geometry.loc.x as i16,
+                                state.geometry.loc.y as i16,
+                            )?;
                             conn.destroy_window(frame)?;
                         }
                     }
